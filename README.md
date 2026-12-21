@@ -1,5 +1,9 @@
 # proc_track
 
+> **[Early Development]** This project is still being built and tested. Features,
+> results and documentation may change. Check anything important against the
+> original source before relying on it.
+
 Replays every Oregon legislative bill history from the state's public API and
 checks that each step was a legal move under chamber procedure. When a history
 can't be explained, the replay halts and says why, instead of guessing.
@@ -134,5 +138,6 @@ data/                        reference trajectory (SB 976) + action templates
 
 ## Rights
 
-© EVASTARARCANA LLC. All rights reserved. This is not open source. Issues and
-data corrections are welcome; outside pull requests are not accepted.
+© Matthew J. Lakamp. All rights reserved. This is not open source; see
+[`LICENSE`](LICENSE). Issues and data corrections are welcome; outside pull
+requests are not accepted.
