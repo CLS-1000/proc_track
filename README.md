@@ -134,5 +134,5 @@ data/                        reference trajectory (SB 976) + action templates
 
 ## Rights
 
-© EVASTARARCANA LLC. All rights reserved. This is not open source. Issues and
+© Matthew J. Lakamp. All rights reserved. This is not open source. Issues and
 data corrections are welcome; outside pull requests are not accepted.
