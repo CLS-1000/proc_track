@@ -378,6 +378,17 @@ class Item:
         return self.states.get(self.chamber)
 
 
+CHAMBERS = ("H", "S")
+# States the executive acts on: signed into law, signed with items struck, vetoed.
+ENACTING = {"enacted", "enacted_line_item_veto", "vetoed"}
+CARRIED = {"passed", "adopted"}
+
+
+def _carried(item: Item, chamber: str) -> bool:
+    """The chamber has passed or adopted the measure at some point in its history."""
+    return any(entry[1] == chamber and entry[3] in CARRIED for entry in item.history)
+
+
 def step(item: Item, to_state: str, chamber: str, occurred_at: str, rule_id: str, payload: dict):
     frm = item.states.get(chamber)
     event = CONTEXTUAL_EVENT.get((frm, to_state))
@@ -388,6 +399,22 @@ def step(item: Item, to_state: str, chamber: str, occurred_at: str, rule_id: str
         item.history.append((occurred_at, chamber, frm, frm, f"{rule_id}:{event}"))
         return
     to_state = CONTEXTUAL_STATE.get((frm, to_state), to_state)
+    # (a) A chamber that has not seen the measure opens only first (it is the
+    # origin) or after another chamber passed or adopted it. Checked per chamber,
+    # a history with the origin chamber's vote deleted or moved later still read
+    # as legal (F-08).
+    if frm is None:
+        others = [ch for ch in item.states if ch != chamber]
+        if others and not any(_carried(item, ch) for ch in others):
+            raise Halt(f"{chamber}: opened before {'/'.join(others)} passed or adopted it")
+    # (b) The executive acts on what both chambers passed or adopted.
+    if to_state in ENACTING:
+        missing = [ch for ch in CHAMBERS if not _carried(item, ch)]
+        if missing:
+            raise Halt(
+                f"{chamber}: {to_state} needs both chambers to pass or adopt it; "
+                f"{'/'.join(missing)} did not"
+            )
     # crossover: origin chamber passed -> second chamber introduction is legal
     if frm is None and to_state == "introduced":
         pass

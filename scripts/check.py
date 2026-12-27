@@ -21,6 +21,12 @@ Enforces the two invariants that make this project meaningful:
      widened the transition graph to paper over a mapping bug. Fix the rule
      instead of the graph.
 
+  4. CHAMBER DELETION must be rejected, every time. For each measure that
+     replays to an executive act (signed, signed with items struck, vetoed),
+     delete one chamber's whole history but keep the rows where the Governor
+     acts, and replay it. A record that still shows the law while one
+     chamber's votes are gone must halt (F-08).
+
 Both must pass. Either one alone is gameable: a validator that accepts
 everything scores 100% coverage, and a validator that accepts nothing scores
 100% rejection.
@@ -36,6 +42,35 @@ SWAP_FLOOR = 14.0           # percent of adjacent-swapped histories rejected
 SAMPLE = 400
 # leftover text pieces across all replayed rows, per session (2026-10-18)
 UNCLAIMED_CEILING = {"2019R1": 1216, "2021R1": 997, "2023R1": 1123, "2025R1": 1138}
+
+
+DELETION_FLOOR = 100.0      # percent of chamber deletions that must be rejected
+
+
+def _executive(row):
+    """A row where the Governor acts: what a forger keeps to still show the law."""
+    import replay_harness as h
+
+    emits, _ = h.parse_row(row["ActionText"])
+    return any(e.state in h.ENACTING for e in emits)
+
+
+def chamber_deletions(by):
+    """(deletions tried, deletions rejected) over every measure reaching an executive act."""
+    import replay_harness as h
+
+    tried = rejected = 0
+    for mid, rows in by.items():
+        item, halt, _ = h.replay(mid, rows)
+        if halt or not any(entry[3] in h.ENACTING for entry in item.history):
+            continue
+        for chamber in h.CHAMBERS:
+            kept = [r for r in rows if r["Chamber"] != chamber or _executive(r)]
+            if len(kept) == len(rows) or not kept:
+                continue
+            tried += 1
+            rejected += h.replay("x", kept)[1] is not None
+    return tried, rejected
 
 
 def main(session="2025R1"):
@@ -69,16 +104,22 @@ def main(session="2025R1"):
         if h.replay("x", q)[1] is not None:
             swapped += 1
     swap_pct = 100 * swapped / len(sample)
+    tried, deleted_rejected = chamber_deletions(by)
+    deletion_pct = 100 * deleted_rejected / tried if tried else 100.0
 
     ok = True
     print(f"session {session}: {len(by)} measures\n")
     for label, value, floor, cmp_ in [
         ("coverage", coverage, COVERAGE_FLOOR, ">="),
         ("adjacent-swap rejection", swap_pct, SWAP_FLOOR, ">="),
+        ("chamber-deletion rejection", deletion_pct, DELETION_FLOOR, ">="),
     ]:
         passed = value >= floor
         ok &= passed
-        detail = f" ({completed}/{len(by)})" if label == "coverage" else ""
+        detail = {
+            "coverage": f" ({completed}/{len(by)})",
+            "chamber-deletion rejection": f" ({deleted_rejected}/{tried})",
+        }.get(label, "")
         print(f"  [{'PASS' if passed else 'FAIL'}] {label}: {value:.1f}%{detail} (floor {floor}%)")
     ceiling = UNCLAIMED_CEILING.get(session)
     if ceiling is None:
