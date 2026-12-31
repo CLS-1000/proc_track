@@ -5,8 +5,8 @@
 > original source before relying on it.
 
 Replays every Oregon legislative bill history from the state's public API and
-checks that each step was a legal move under chamber procedure. When a history
-can't be explained, the replay halts and says why, instead of guessing.
+checks each step against our map of how bills move through each chamber. When a
+history can't be explained, the replay halts and says why, instead of guessing.
 
 Python 3.12+, standard library only. No API key. Built and maintained solo.
 
@@ -77,7 +77,8 @@ python replay_harness.py --session 2025R1 --measures SB976
    longest-match-wins, and every emitted event carries `(rule_id, start, end)`
    so any state can be traced back to the exact characters that produced it.
 3. **Validate** — step each event through a per-chamber transition graph.
-   Unrecognized text or an illegal move halts the replay (fail closed).
+   Unrecognized text or a move the map doesn't allow halts the replay (fail
+   closed).
 4. **Measure** — `bulk_replay` ranks halts and unmatched text fragments;
    `perturbation_test` measures false acceptance; `check` enforces the coverage
    and swap-rejection floors and a per-session ceiling on action text that no
